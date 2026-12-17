@@ -31,13 +31,14 @@ TASKS = [
     ("vaapi", "Hardware video acceleration (VAAPI)",
      "Intel/AMD VAAPI drivers so browser video uses the GPU instead of the CPU. "
      "Better battery life on laptops. Requires RPM Fusion.",
-     ["sudo dnf install -y intel-media-driver libva-intel-driver mesa-va-drivers-freeworld --allowerasing"],
+     ["if lspci | grep -qi 'VGA.*Intel'; then sudo dnf install -y intel-media-driver libva-intel-driver --allowerasing; fi",
+      "if lspci | grep -qiE 'VGA.*(AMD|ATI)'; then sudo dnf install -y mesa-va-drivers-freeworld --allowerasing; fi"],
      True, True),
     ("fonts", "Microsoft core fonts",
      "Arial, Times New Roman, Courier New etc. for document compatibility. "
      "Fonts are not bundled: the installer downloads them under the Microsoft EULA.",
      ["sudo dnf install -y curl cabextract xorg-x11-font-utils fontconfig",
-      "sudo rpm -i --nodigest --nosignature https://downloads.sourceforge.net/project/mscorefonts2/rpms/msttcore-fonts-installer-2.6-1.noarch.rpm"],
+      "sudo rpm -U --nodigest --nosignature https://downloads.sourceforge.net/project/mscorefonts2/rpms/msttcore-fonts-installer-2.6-1.noarch.rpm"],
      True, False),
     ("flathub", "Flathub repository",
      "Enable the Flathub Flatpak remote for desktop apps.",
@@ -62,7 +63,7 @@ TASKS = [
      "Minimalist Brave without AI, Rewards, Wallet or VPN — free on Linux. "
      "Official Brave RPM repository.",
      ["sudo dnf install -y dnf-plugins-core",
-      "sudo dnf config-manager addrepo --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo",
+      "sudo dnf config-manager addrepo --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo || true",
       "sudo dnf install -y brave-origin"],
      True, False),
     ("clock_fix", "Clock fix after switching from Windows",
@@ -205,10 +206,10 @@ def detect_installed():
             pass
         try:
             out=subprocess.run(["timedatectl","show","-p","LocalRTC","--value"],capture_output=True,text=True).stdout.strip()
-            d["clock_fix"]=(out=="no")
+            d["clock_fix"]=False  # UTC is correct state; task stays optional
         except Exception:
             pass
-        d["firmware"]=shutil.which("fwupdmgr") is not None
+        d["firmware"]=False  # check should run even if fwupd present
         try:
             kw=open(os.path.expanduser("~/.config/kwinrc")).read()
             d["kde_macos"]="magiclampEnabled=true" in kw
@@ -348,9 +349,13 @@ class SetupWindow(QMainWindow):
             cb.setChecked(value)
 
     def selected_commands(self):
+        flatpak_tasks = {"audio","backup_files","app_vlc","app_onlyoffice","app_telegram",
+                         "app_spotify","app_vscode","app_steam","app_gimp"}
+        need_flathub = any(self.checks[t].isChecked() for t in flatpak_tasks)
         cmds = []
         for tid, _name, _desc, commands, _root, _d in TASKS:
-            if self.checks[tid].isChecked():
+            if self.checks[tid].isChecked() or (tid == "flathub" and need_flathub
+                                                and not self.installed.get("flathub")):
                 cmds.extend(commands)
         return cmds
 
@@ -370,9 +375,20 @@ class SetupWindow(QMainWindow):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if reply != QMessageBox.StandardButton.Yes:
             return
-        script = "set -e\n" + "\n".join(cmds) + "\necho\necho '=== Done. You can close this window. ==='\n"
-        # Run visibly in Konsole so the user sees progress and password prompts.
-        subprocess.Popen(["konsole", "--hold", "-e", "bash", "-c", script])
+        wrapped = []
+        for c in cmds:
+            wrapped.append(f"echo '>>> {c}'")
+            wrapped.append(c + " || echo '!!! FAILED (continuing): " + c.replace("'","") + "'")
+        script = "\n".join(wrapped) + "\necho\necho '=== Done. Review any FAILED lines above. You can close this window. ==='\n"
+        # Run visibly in a terminal so the user sees progress and password prompts.
+        for term, args in [("konsole", ["--hold", "-e"]), ("gnome-terminal", ["--wait", "--"]),
+                           ("xterm", ["-hold", "-e"])]:
+            if shutil.which(term):
+                subprocess.Popen([term] + args + ["bash", "-c", script])
+                break
+        else:
+            QMessageBox.warning(self, "No terminal found",
+                                "Install konsole or gnome-terminal to run the tasks.")
 
 
 if __name__ == "__main__":
