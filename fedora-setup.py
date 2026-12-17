@@ -4,8 +4,10 @@
 Every task shows exactly what it will run before anything is executed.
 Nothing runs without the user pressing the apply button and confirming.
 """
+import shlex
 import subprocess
 import sys
+import tempfile
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
