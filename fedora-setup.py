@@ -377,14 +377,18 @@ class SetupWindow(QMainWindow):
             return
         wrapped = []
         for c in cmds:
-            wrapped.append(f"echo '>>> {c}'")
-            wrapped.append(c + " || echo '!!! FAILED (continuing): " + c.replace("'","") + "'")
+            wrapped.append("echo " + shlex.quote(">>> " + c))
+            wrapped.append(c + " || echo " + shlex.quote("!!! FAILED (continuing): " + c))
         script = "\n".join(wrapped) + "\necho\necho '=== Done. Review any FAILED lines above. You can close this window. ==='\n"
         # Run visibly in a terminal so the user sees progress and password prompts.
+        fd, path = tempfile.mkstemp(prefix="fedora-setup-", suffix=".sh")
+        with os.fdopen(fd, "w") as fh:
+            fh.write("#!/bin/bash\n" + script)
+        os.chmod(path, 0o700)
         for term, args in [("konsole", ["--hold", "-e"]), ("gnome-terminal", ["--wait", "--"]),
                            ("xterm", ["-hold", "-e"])]:
             if shutil.which(term):
-                subprocess.Popen([term] + args + ["bash", "-c", script])
+                subprocess.Popen([term] + args + ["bash", path])
                 break
         else:
             QMessageBox.warning(self, "No terminal found",

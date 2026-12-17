@@ -48,6 +48,12 @@ Vagy telepítés nélkül futtatva:
 - A pontos parancsok mindig látszanak az előnézetben.
 - A parancsok látható terminálban futnak, minden kimenetet és jelszókérést látsz.
 - Nincs telemetria, nincs rejtett módosítás, nincs fiók.
+- **Figyelmeztetés régi hardverre:** a PyQt6 telepítése (és az
+  opcionális rendszerfrissítés feladat) rendszerfrissítést is hozhat,
+  például Qt és Plasma csomagokat. Nagyon régi hardveren (pl. Intel
+  HD Graphics 3000) egy Plasma/Qt frissítés eltörheti a grafikus
+  felületet. A telepítő rákérdez a PyQt6 telepítésére. Frissítés
+  előtt érdemes Timeshift pillanatképet készíteni.
 
 ## Jogi nyilatkozat
 

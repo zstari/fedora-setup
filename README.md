@@ -48,6 +48,11 @@ Or run without installing:
 - Commands run visibly in a terminal, so you see all output and password
   prompts.
 - No telemetry, no hidden changes, no accounts.
+- **Warning for older hardware:** installing PyQt6 (and the optional
+  "System update" task) updates system packages such as Qt and Plasma.
+  On very old hardware (e.g. Intel HD Graphics 3000) a Plasma/Qt
+  update can break the graphical session. The installer asks before
+  installing PyQt6. Consider a Timeshift snapshot before updating.
 
 ## Legal notice
 
